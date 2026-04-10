@@ -1,155 +1,109 @@
 import java.util.*;
 
-/**
- * Book My Stay App - Hotel Booking System
- * Use Case 3: Centralized Room Inventory Management (v3.1)
- *
- * Demonstrates HashMap-based inventory management,
- * encapsulation, and single source of truth design.
- *
- * @author Book My Stay Team
- * @version 3.1
- */
+// Domain Model: Room
+class Room {
+    private String type;
+    private double price;
+    private List<String> amenities;
 
-// -------------------------
-// Room Domain Model (unchanged conceptually)
-// -------------------------
-abstract class Room {
-    protected String roomType;
-    protected int beds;
-    protected double price;
-
-    public Room(String roomType, int beds, double price) {
-        this.roomType = roomType;
-        this.beds = beds;
+    public Room(String type, double price, List<String> amenities) {
+        this.type = type;
         this.price = price;
+        this.amenities = amenities;
     }
 
-    public String getRoomType() {
-        return roomType;
+    public String getType() {
+        return type;
     }
 
-    public void display() {
-        System.out.println(roomType + " | Beds: " + beds + " | Price: ₹" + price);
+    public double getPrice() {
+        return price;
     }
-}
 
-// Concrete Rooms
-class SingleRoom extends Room {
-    public SingleRoom() {
-        super("Single Room", 1, 2000);
+    public List<String> getAmenities() {
+        return amenities;
     }
-}
 
-class DoubleRoom extends Room {
-    public DoubleRoom() {
-        super("Double Room", 2, 3500);
-    }
-}
-
-class SuiteRoom extends Room {
-    public SuiteRoom() {
-        super("Suite Room", 4, 6000);
+    public void displayDetails() {
+        System.out.println("Room Type: " + type);
+        System.out.println("Price: ₹" + price);
+        System.out.println("Amenities: " + String.join(", ", amenities));
+        System.out.println("---------------------------");
     }
 }
 
-// -------------------------
-// Inventory Manager (Centralized State)
-// -------------------------
-class RoomInventory {
+// Inventory: Holds availability (STATE HOLDER)
+class Inventory {
+    private Map<String, Integer> availabilityMap = new HashMap<>();
 
-    private Map<String, Integer> availabilityMap;
-
-    // Constructor initializes inventory
-    public RoomInventory() {
-        availabilityMap = new HashMap<>();
+    public void addRoom(String type, int count) {
+        availabilityMap.put(type, count);
     }
 
-    // Register room type
-    public void addRoomType(String roomType, int count) {
-        availabilityMap.put(roomType, count);
+    // Read-only access
+    public int getAvailability(String type) {
+        return availabilityMap.getOrDefault(type, 0);
     }
 
-    // Get availability (read-only access)
-    public int getAvailability(String roomType) {
-        return availabilityMap.getOrDefault(roomType, 0);
+    public Map<String, Integer> getAllAvailability() {
+        return Collections.unmodifiableMap(availabilityMap); // Defensive programming
     }
+}
 
-    // Update availability safely
-    public void updateAvailability(String roomType, int count) {
-        if (count < 0) {
-            System.out.println("Invalid update: count cannot be negative");
-            return;
-        }
-        availabilityMap.put(roomType, count);
-    }
+// Service: Search (READ-ONLY)
+class SearchService {
 
-    // Increase availability
-    public void increase(String roomType) {
-        availabilityMap.put(roomType,
-                availabilityMap.getOrDefault(roomType, 0) + 1);
-    }
+    public static void searchAvailableRooms(Inventory inventory, Map<String, Room> roomCatalog) {
+        System.out.println("Available Rooms:\n");
 
-    // Decrease availability
-    public void decrease(String roomType) {
-        int current = availabilityMap.getOrDefault(roomType, 0);
+        Map<String, Integer> availability = inventory.getAllAvailability();
 
-        if (current > 0) {
-            availabilityMap.put(roomType, current - 1);
-        } else {
-            System.out.println("No availability left for: " + roomType);
+        for (String roomType : availability.keySet()) {
+
+            int count = availability.get(roomType);
+
+            // Validation Logic: Only show available rooms
+            if (count > 0) {
+
+                Room room = roomCatalog.get(roomType);
+
+                if (room != null) { // Defensive check
+                    room.displayDetails();
+                    System.out.println("Available Count: " + count);
+                    System.out.println("===========================");
+                }
+            }
         }
     }
-
-    // Display inventory
-    public void displayInventory() {
-        System.out.println("\n===== Current Room Inventory =====");
-        for (String key : availabilityMap.keySet()) {
-            System.out.println(key + " -> " + availabilityMap.get(key));
-        }
-        System.out.println("==================================");
-    }
 }
 
-// -------------------------
-// Main Application
-// -------------------------
+// Main Class
 public class BookMyStayApp {
 
     public static void main(String[] args) {
 
-        System.out.println("===================================");
-        System.out.println("   Book My Stay - Inventory System  ");
-        System.out.println("            Version 3.1            ");
-        System.out.println("===================================");
+        // Step 1: Create Room Catalog (Domain Layer)
+        Map<String, Room> roomCatalog = new HashMap<>();
 
-        // Step 1: Create Room objects (domain layer)
-        Room single = new SingleRoom();
-        Room doubleRoom = new DoubleRoom();
-        Room suite = new SuiteRoom();
+        roomCatalog.put("Single",
+                new Room("Single", 2000,
+                        Arrays.asList("WiFi", "TV", "AC")));
 
-        // Step 2: Initialize Inventory
-        RoomInventory inventory = new RoomInventory();
+        roomCatalog.put("Double",
+                new Room("Double", 3500,
+                        Arrays.asList("WiFi", "TV", "AC", "Mini Bar")));
 
-        inventory.addRoomType(single.getRoomType(), 5);
-        inventory.addRoomType(doubleRoom.getRoomType(), 3);
-        inventory.addRoomType(suite.getRoomType(), 2);
+        roomCatalog.put("Suite",
+                new Room("Suite", 6000,
+                        Arrays.asList("WiFi", "TV", "AC", "Mini Bar", "Jacuzzi")));
 
-        // Step 3: Display Rooms
-        System.out.println("\nAvailable Room Types:");
-        single.display();
-        doubleRoom.display();
-        suite.display();
+        // Step 2: Setup Inventory (STATE)
+        Inventory inventory = new Inventory();
+        inventory.addRoom("Single", 5);
+        inventory.addRoom("Double", 0); // Should NOT appear
+        inventory.addRoom("Suite", 2);
 
-        // Step 4: Show Inventory
-        inventory.displayInventory();
-
-        // Step 5: Simulate updates
-        inventory.decrease("Single Room");
-        inventory.decrease("Suite Room");
-        inventory.increase("Double Room");
-
-        // Step 6: Display updated inventory
-        inventory.displayInventory();
+        // Step 3: Guest triggers search (READ-ONLY OPERATION)
+        SearchService.searchAvailableRooms(inventory, roomCatalog);
     }
 }
